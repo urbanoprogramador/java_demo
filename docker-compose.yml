@@ -1,0 +1,9 @@
+version: "3.8"
+services:
+  app:
+    build: .
+    ports:
+      # Puedes cambiar el puerto que expones en el host estableciendo la variable HOST_PORT.
+      # Ejemplo: HOST_PORT=8081 docker-compose up --build
+      - "${HOST_PORT:-8090}:8080"
+    restart: unless-stopped

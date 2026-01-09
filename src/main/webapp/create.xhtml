@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:p="http://primefaces.org/ui"
+      xmlns:f="http://java.sun.com/jsf/core">
+<h:head>
+    <title>Crear Usuario - JSF + PrimeFaces</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/primeicons/4.1.0/primeicons.min.css"/>
+</h:head>
+<h:body>
+<div class="container mt-4">
+    <h1>Crear Usuario</h1>
+
+    <h:form id="formCreate">
+        <div class="form-group">
+            <h:outputLabel for="nombre" value="Nombre:"/>
+            <p:inputText id="nombre" value="#{usuarioBean.usuario.nombre}" styleClass="form-control" required="true"/>
+        </div>
+
+        <div class="form-group">
+            <h:outputLabel for="email" value="Email:"/>
+            <p:inputText id="email" value="#{usuarioBean.usuario.email}" styleClass="form-control" required="true"/>
+        </div>
+
+        <p:commandButton value="Guardar" action="#{usuarioBean.guardar}" update="@form" styleClass="btn btn-success"/>
+        <a class="btn btn-secondary" href="index.xhtml">Cancelar</a>
+    </h:form>
+</div>
+</h:body>
+</html>

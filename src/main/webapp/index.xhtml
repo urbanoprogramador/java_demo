@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="http://java.sun.com/jsf/html"
+      xmlns:p="http://primefaces.org/ui"
+      xmlns:ui="http://java.sun.com/jsf/facelets">
+<h:head>
+    <title>Usuarios - JSF + PrimeFaces</title>
+    <!-- Bootstrap para layout -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"/>
+    <!-- PrimeIcons (CDN) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/primeicons/4.1.0/primeicons.min.css"/>
+</h:head>
+<h:body>
+<div class="container mt-4">
+    <h1>Usuarios 5555</h1>
+
+    <h:form id="form">
+        <p:dataTable id="usuariosTable" value="#{usuarioBean.usuarios}" var="u" responsiveLayout="scroll" styleClass="table">
+            <p:column headerText="ID">
+                <h:outputText value="#{u.id}" />
+            </p:column>
+            <p:column headerText="Nombre">
+                <h:outputText value="#{u.nombre}" />
+            </p:column>
+            <p:column headerText="Email">
+                <h:outputText value="#{u.email}" />
+            </p:column>
+        </p:dataTable>
+
+        <br/>
+        <a class="btn btn-primary" href="create.xhtml">
+            <i class="pi pi-plus"></i> Crear usuario 
+        </a>
+        <a class="btn btn-primary" href="nuevo.xhtml">
+            <i class="pi pi-plus"></i> nuevo enlace
+        </a>
+    </h:form>
+</div>
+</h:body>
+</html>

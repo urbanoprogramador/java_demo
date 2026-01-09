@@ -1,0 +1,44 @@
+
+# Build output
+/target/
+/build-output/
+
+/src/main/webapp/WEB-INF/lib/
+/src/main/webapp/WEB-INF/classes/
+
+# Local libs (if you use them)
+libs/
+/lib/
+
+# IDEs
+/.idea/
+/.vscode/
+*.iml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*~
+*.swp
+
+# Java
+*.class
+
+# Archives
+*.war
+*.ear
+*.zip
+*.tar.gz
+
+# Docker / env
+.env
+docker-compose.override.yml
+
+# Secrets
+*.jks
+*.keystore
+credentials.properties
+secrets.properties
+EOF
