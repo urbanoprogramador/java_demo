@@ -1,77 +1,127 @@
-```markdown
-# Desarrollo con Docker — instrucciones para levantar desde cero
+# Desarrollo: build y despliegue local con Docker (resumen)
 
-Este README explica cómo levantar el entorno de desarrollo (Maven + Tomcat) usando docker-compose con volúmenes declarados en `docker-compose.dev.yml`. Incluye instrucciones tanto para Bash (Linux / WSL / macOS) como para PowerShell (Windows).
+Este documento resume los pasos que usamos para compilar el proyecto Maven dentro de un contenedor, colocar el artifact exploded en una carpeta compartida y montar ese artifact como `ROOT` en Tomcat para desarrollo local (Windows / WSL). Sigue cada comando uno por línea en PowerShell desde la raíz del repo.
 
-Requisitos
+## Requisitos
 - Docker y Docker Compose instalados.
-- Estar en la raíz del proyecto (donde están `docker-compose.dev.yml` y `dev.ps1`/Makefile si existen).
+- PowerShell (o terminal compatible).
+- Maven (opcional localmente — aquí usamos el contenedor `maven`).
 
-Resumen del flujo
-- `maven` (contenedor "durmiendo") permite entrar y ejecutar maven manualmente.
-- `builder` (contenedor one-shot) ejecuta `mvn` y escribe el exploded WAR en el volumen `build-output`.
-- `app` (Tomcat) monta `src/main/webapp` para edición en caliente y, si existe un exploded WAR en `build-output`, copia `WEB-INF/lib` y `WEB-INF/classes` al `webapps/ROOT/WEB-INF` antes de arrancar.
+## Pasos rápidos (desde cero)
 
-Comandos — paso a paso
-
-A. Bash / WSL / macOS (ejecutar uno a uno)
-1) Levantar servicios (maven dormido + Tomcat):
-   docker-compose -f docker-compose.dev.yml up -d maven app
-
-2) Generar exploded WAR (escribe en build-output):
-   docker-compose -f docker-compose.dev.yml run --rm builder -DskipTests -Dproject.build.directory=/build-output/target package war:exploded
-
-3) (Opcional) Si compilaste dentro de `jsf-maven`, copia el resultado al volumen:
-   docker exec -it jsf-maven bash -c "mkdir -p /build-output/target && cp -a /workspace/target/* /build-output/target/ || true && ls -la /build-output/target"
-
-4) Reiniciar Tomcat para forzar deploy:
-   docker restart jsf-dev
-
-5) Ver logs en vivo:
-   docker logs -f --tail 200 jsf-dev
-
-B. PowerShell (Windows) — usa `--` antes de los `-D`
-1) Levantar:
-   docker-compose -f docker-compose.dev.yml up -d maven app
-
-2) Generar exploded WAR:
-   docker-compose -f docker-compose.dev.yml run --rm builder -- -DskipTests -Dproject.build.directory=/build-output/target package war:exploded
-
-3) (Opcional) Copiar target si compilaste en el contenedor:
-   docker exec jsf-maven bash -c "mkdir -p /build-output/target && cp -a /workspace/target/* /build-output/target/ || true && ls -la /build-output/target"
-
-4) Reiniciar Tomcat:
-   docker restart jsf-dev
-
-5) Ver logs:
-   docker logs -f --tail 200 jsf-dev
-
-Comandos útiles adicionales
-- Entrar al contenedor maven:
-  docker exec -it jsf-maven bash
-
-  Dentro:
-    cd /workspace
-    mvn -DskipTests -Dproject.build.directory=/build-output/target package war:exploded
-    exit
-
-- Parar y bajar contenedores:
-  docker-compose -f docker-compose.dev.yml down
-
-- Eliminar volúmenes (pérdida de cache/build):
-  docker volume rm build-output maven-repo
-
-Notas y troubleshooting
-- Si en PowerShell recibes "Unknown lifecycle phase -DskipTests", significa que PowerShell/docke­r-compose interpreta `-D` como suyo. Usa la variante con `--` (ver arriba) o compila dentro del contenedor maven.
-- Si `WEB-INF/lib` sigue vacío en Tomcat después del build: ejecuta el paso de copia (si compilas en el contenedor) y reinicia Tomcat.
-- Si quieres que Tomcat use directamente el exploded en `build-output` sin copiar, se puede ajustar el compose para montar `build-output` dentro de `webapps/ROOT` — avísame si prefieres esa estrategia.
-
-Flujo rápido recomendado
-1) docker-compose -f docker-compose.dev.yml up -d maven app
-2) (Bash) docker-compose -f docker-compose.dev.yml run --rm builder -DskipTests -Dproject.build.directory=/build-output/target package war:exploded
-   (PowerShell) docker-compose -f docker-compose.dev.yml run --rm builder -- -DskipTests -Dproject.build.directory=/build-output/target package war:exploded
-3) docker restart jsf-dev
-4) docker logs -f --tail 200 jsf-dev
-
-¿Prefieres que te genere un script PowerShell (`dev.ps1`) con estas funciones para ejecutar `Up`, `Build`, `Deploy`, `Logs` como comandos? Si sí, lo preparo y te lo muestro para que lo pegues en la raíz.
+1. Parar y eliminar contenedores, redes y volúmenes creados por compose:
+```powershell
+docker-compose -f docker-compose.dev.yml down -v
 ```
+
+2. Eliminar contenedores residuales (si existen):
+```powershell
+docker rm -f jsf-dev jsf-maven || true
+```
+
+3. Restaurar el repositorio al último commit (descarta cambios no commitados):
+```powershell
+git reset --hard HEAD
+```
+
+4. Borrar y recrear la carpeta de salida build-output:
+```powershell
+Remove-Item -Recurse -Force .\build-output -ErrorAction SilentlyContinue
+New-Item -ItemType Directory .\build-output
+```
+
+5. Asegurar que `docker-compose.dev.yml` monta el exploded artifact como ROOT (ejemplo recomendado):
+```yaml
+# (ejemplo resumido)
+services:
+  builder:
+    image: maven:3.6.3-jdk-8
+    command: ["-DskipTests","package","war:exploded"]
+    volumes:
+      - ./:/workspace:cached
+      - ./build-output:/build-output
+
+  app:
+    image: tomcat:8.5-jre8
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./build-output/target/jsf-jpa-primefaces:/usr/local/tomcat/webapps/ROOT:cached
+      - ./build-output:/build-output:ro
+    command: ["catalina.sh","run"]
+```
+(Coloca la versión completa en `docker-compose.dev.yml`.)
+
+6. Levantar servicios básicos (maven y tomcat) en background:
+```powershell
+docker-compose -f docker-compose.dev.yml up -d maven app
+```
+
+7. Construir dentro del contenedor builder y copiar el exploded artifact a `./build-output` (un solo comando):
+```powershell
+docker-compose -f docker-compose.dev.yml run --rm -v "$($pwd.Path)\build-output:/build-output" --entrypoint "/bin/sh" builder -c "mvn -DskipTests package war:exploded && mkdir -p /build-output/target && cp -a /workspace/target/. /build-output/target/"
+```
+
+8. Comprobar en el host que el artifact exploded existe:
+```powershell
+dir .\build-output\target
+dir .\build-output\target\jsf-jpa-primefaces
+```
+
+9. Reiniciar Tomcat para que monte el artifact como ROOT (si corresponde):
+```powershell
+docker-compose -f docker-compose.dev.yml restart app
+```
+
+10. Ver logs de Tomcat y comprobar despliegue:
+```powershell
+docker-compose -f docker-compose.dev.yml logs --tail=200 app
+```
+
+11. Verificar dentro del contenedor que ROOT contiene páginas y dependencias:
+```powershell
+docker-compose -f docker-compose.dev.yml exec app ls -la /usr/local/tomcat/webapps/ROOT
+docker-compose -f docker-compose.dev.yml exec app ls -la /usr/local/tomcat/webapps/ROOT/WEB-INF/lib
+```
+
+12. Probar en el contenedor y en el host:
+```powershell
+docker-compose -f docker-compose.dev.yml exec app curl -I http://localhost:8080/index.xhtml
+curl -I http://localhost:8090/index.xhtml
+```
+
+## Restaurar archivos borrados por accidente
+Si ves `git status` con archivos `deleted`:
+
+- Restaurar del último commit:
+```powershell
+git restore src/main/webapp
+# o si tu Git no soporta 'restore'
+git checkout -- src/main/webapp
+```
+
+- (Alternativa) copiar desde el exploded artifact generado:
+```powershell
+Copy-Item -Recurse -Force .\build-output\target\jsf-jpa-primefaces\* .\src\main\webapp\
+```
+
+## Nota importante — por qué surgió el 404
+Montar `./src/main/webapp` como `/usr/local/tomcat/webapps/ROOT` puede ocultar o sobrescribir archivos locales cuando se realizan operaciones dentro del contenedor. En Windows/WSL esto puede llevar a que páginas `.xhtml` desaparezcan del working tree local (aparición como `deleted` en `git status`) o a que Tomcat tenga `WEB-INF` sin archivos web (404). Para desarrollo, montar el artifact exploded (`./build-output/target/<artifact>`) en `/usr/local/tomcat/webapps/ROOT` es más fiable.
+
+## Comandos útiles para guardar cambios
+```powershell
+git add -A
+git commit -m "Restore webapp files; mount exploded artifact as ROOT in docker-compose for reliable dev deploy"
+git push
+```
+
+## Consejos finales
+- Haz commits frecuentes antes de manipular ficheros con contenedores.
+- Automatiza build+deploy con un script (PowerShell) que ejecute mvn y copie a `build-output` antes de reiniciar Tomcat.
+- Si prefieres, despliega el WAR directamente en Tomcat para pruebas rápidas:
+```powershell
+docker cp .\target\jsf-jpa-primefaces.war jsf-dev:/usr/local/tomcat/webapps/ROOT.war
+docker-compose -f docker-compose.dev.yml restart app
+```
+
+Si quieres, añadimos este fragmento al README principal del repo o creo un archivo `docs/DEVELOPMENT.md` con pasos ampliados. ¿Lo guardo en `README.md` o en `docs/DEVELOPMENT.md`?  
